@@ -1,34 +1,38 @@
+import mediapipe as mp
 import cv2
 
-def open_camera(camera_id=0, window_name="Real Time Camera"):
-    # Open camera
-    camera = cv2.VideoCapture(camera_id)
+BaseOptions = mp.tasks.BaseOptions
+PoseLandmarker = mp.tasks.vision.PoseLandmarker
+PoseLandmarkerOptions = mp.tasks.vision.PoseLandmarkerOptions
+RunningMode = mp.tasks.vision.RunningMode
+class PoseEstimator:
+    def __init__(self, model_path, mode="VIDEO", callback=None):
+        self.mode = RunningMode[mode.upper()]
 
-    if not camera.isOpened():
-        camera.release()
-        raise RuntimeError("Could not open camera.")
+        options = PoseLandmarkerOptions(
+            base_options=BaseOptions(model_asset_path=str(model_path)),
+            running_mode=self.mode,
+            num_poses=1,
+            result_callback=callback
+        )   
 
-    print("Frame Width: ", camera.get(cv2.CAP_PROP_FRAME_WIDTH))
-    print("Frame Height: ", camera.get(cv2.CAP_PROP_FRAME_HEIGHT))
-    print("FPS: ", camera.get(cv2.CAP_PROP_FPS))
+        self.landmarker = PoseLandmarker.create_from_options(options)
 
-    while camera.isOpened():
-        ret, frame = camera.read()
-        if not ret:
-            break
+    def detect_pose(self, frame, timestamp=None):
 
-        cv2.imshow(window_name, frame)
+        rgb_frame = cv2.cvtColor(frame, cv2.COLOR_BGR2RGB)
 
-        key = cv2.waitKey(1) & 0xFF
-        # Exit on 'q' or ESC key
-        if key in (ord('q'), 27):
-            break
+        mp_image = mp.Image(
+            image_format=mp.ImageFormat.SRGB, 
+            data=rgb_frame
+        )
 
-        if cv2.getWindowProperty(window_name, cv2.WND_PROP_VISIBLE) < 1:
-            break
+        if self.mode == RunningMode.IMAGE:
+            return self.landmarker.detect(mp_image)
+        elif self.mode == RunningMode.VIDEO:
+            return self.landmarker.detect_for_video(mp_image, timestamp)
+        elif self.mode == RunningMode.LIVE_STREAM:
+            self.landmarker.detect_async(mp_image, timestamp)
 
-    camera.release()
-    cv2.destroyAllWindows()
-
-if __name__ == "__main__":
-    open_camera()
+    def close(self):
+        self.landmarker.close()
