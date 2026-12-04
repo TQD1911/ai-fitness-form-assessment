@@ -1,6 +1,5 @@
 from pathlib import Path
 from threading import Lock
-
 import cv2
 import mediapipe as mp
 
@@ -14,6 +13,7 @@ POSE_ESTIMATION_MODEL_PATH = (
     / "pose_landmarker_full.task"
 )
 
+# Connections between pose landmarks for drawing the skeleton
 POSE_CONNECTIONS = (
     mp.tasks.vision.PoseLandmarksConnections.POSE_LANDMARKS
 )
@@ -31,9 +31,8 @@ def on_result(result, output_image, timestamp):
     )
 
     h, w = frame.shape[:2]
-
+    # Take landmarks from many poses
     for landmarks in result.pose_landmarks:
-
         # Draw connections
         for connection in POSE_CONNECTIONS:
             start = landmarks[connection.start]
@@ -61,7 +60,6 @@ def on_result(result, output_image, timestamp):
 
 
 def main():
-
     estimator = PoseEstimator(
         model_path=POSE_ESTIMATION_MODEL_PATH,
         mode="LIVE_STREAM",
@@ -69,9 +67,7 @@ def main():
     )
 
     def process_frame(frame, timestamp):
-
         estimator.detect_pose(frame, timestamp)
-
         with frame_lock:
             return latest_frame if latest_frame is not None else frame
 
@@ -80,7 +76,6 @@ def main():
             camera_id=0,
             frame_callback=process_frame
         )
-
     finally:
         estimator.close()
 
