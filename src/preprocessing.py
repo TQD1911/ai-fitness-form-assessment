@@ -180,10 +180,6 @@ class PosePreprocessor:
     def get_squat_connections(self):
         return self.SQUAT_CONNECTIONS
 
-    # --------------------------------------------------
-    # 7. RESET TEMPORAL DATA
-    # --------------------------------------------------
-
     def reset(self):
         self.previous_landmarks.clear()
         self.missing_counts.clear()
