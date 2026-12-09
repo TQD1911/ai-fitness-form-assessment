@@ -1,0 +1,95 @@
+{
+  "source_file": "squat_labels.json",
+  "total_videos": 4308,
+  "total_labels": 14,
+  "splits": {
+    "train": 4093,
+    "test": 215
+  },
+  "labels": [
+    {
+      "label": "squats - shoulder-width",
+      "description": "squats - User's feet are shoulder width apart",
+      "video_count": 2794,
+      "standalone_count": 0
+    },
+    {
+      "label": "squats - no obvious issue",
+      "description": "squats - no obvious issue",
+      "video_count": 1839,
+      "standalone_count": 0
+    },
+    {
+      "label": "squats - 90 degrees",
+      "description": "squats - User's squatting down to 90 degrees",
+      "video_count": 1641,
+      "standalone_count": 0
+    },
+    {
+      "label": "squats - shallow",
+      "description": "squats - User's squats are too shallow",
+      "video_count": 873,
+      "standalone_count": 0
+    },
+    {
+      "label": "squats - over 90 degrees",
+      "description": "squats - User is squatting too deep",
+      "video_count": 778,
+      "standalone_count": 0
+    },
+    {
+      "label": "squats - knees over toes",
+      "description": "squats - User's knees don't go past their toes",
+      "video_count": 685,
+      "standalone_count": 0
+    },
+    {
+      "label": "squats - narrow",
+      "description": "squats - User's legs and feet are too close together",
+      "video_count": 665,
+      "standalone_count": 0
+    },
+    {
+      "label": "squats - back not straight",
+      "description": "squats - User's back isn't straight",
+      "video_count": 656,
+      "standalone_count": 2
+    },
+    {
+      "label": "squats - insufficient",
+      "description": "squats - User is doing the exercise insufficiently",
+      "video_count": 542,
+      "standalone_count": 0
+    },
+    {
+      "label": "squats - plie",
+      "description": "squats - User is doing a plie squat. They're keeping their feet too wide apart with toes pointed outward.",
+      "video_count": 504,
+      "standalone_count": 0
+    },
+    {
+      "label": "squats - wide",
+      "description": "squats - User's feet are too wide apart",
+      "video_count": 404,
+      "standalone_count": 0
+    },
+    {
+      "label": "squats - hold",
+      "description": "squats - User is holding their squat in the lowest position",
+      "video_count": 303,
+      "standalone_count": 159
+    },
+    {
+      "label": "squats - starting late",
+      "description": "squats - User is starting late",
+      "video_count": 276,
+      "standalone_count": 276
+    },
+    {
+      "label": "squats - not visible",
+      "description": "squats - User not fully in view",
+      "video_count": 31,
+      "standalone_count": 13
+    }
+  ]
+}

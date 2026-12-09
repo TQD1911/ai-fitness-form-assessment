@@ -1,24 +1,24 @@
 import math
 from typing import Any, Dict, Iterable, List, Optional, Tuple
 
-_EPS = 1e-9
-_DETECTED = "detected"
-_ESTIMATED = "estimated"
-_LOW_VISIBILITY = "low_visibility"
-_INVALID = "invalid"
-_DERIVED = "derived"
+EPS = 1e-9
+DETECTED = "detected"
+ESTIMATED = "estimated"
+LOW_VISIBILITY = "low_visibility"
+INVALID = "invalid"
+DERIVED = "derived"
 
-_ACCEPTABLE_STATUSES: frozenset = frozenset({_DETECTED, _ESTIMATED})
+ACCEPTABLE_STATUSES: frozenset = frozenset({DETECTED, ESTIMATED})
 
-_SOURCE_PRIORITY = {
-    _DETECTED: 0,
-    _ESTIMATED: 1,
-    _LOW_VISIBILITY: 2,
-    _INVALID: 3,
+SOURCE_PRIORITY = {
+    DETECTED: 0,
+    ESTIMATED: 1,
+    LOW_VISIBILITY: 2,
+    INVALID: 3,
 }
 
 # Check validity of a point (x, y) or (x, y, z)
-def _is_valid_point(p: Any) -> bool:
+def is_valid_point(p: Any) -> bool:
     return (
         isinstance(p, (tuple, list))
         and len(p) >= 2
@@ -29,36 +29,36 @@ def _is_valid_point(p: Any) -> bool:
     )
 
 # Calculate the angle at point b formed by points a, b, and c
-def _angle_at(a: Tuple[float, float],
+def angle_at(a: Tuple[float, float],
               b: Tuple[float, float],
               c: Tuple[float, float]) -> Optional[float]:
-    if not (_is_valid_point(a) and _is_valid_point(b) and _is_valid_point(c)):
+    if not (is_valid_point(a) and is_valid_point(b) and is_valid_point(c)):
         return None
     ba_x, ba_y = a[0] - b[0], a[1] - b[1]
     bc_x, bc_y = c[0] - b[0], c[1] - b[1]
     mag_ba = math.hypot(ba_x, ba_y)
     mag_bc = math.hypot(bc_x, bc_y)
-    if mag_ba < _EPS or mag_bc < _EPS:
+    if mag_ba < EPS or mag_bc < EPS:
         return None
     cos_v = (ba_x * bc_x + ba_y * bc_y) / (mag_ba * mag_bc)
     cos_v = max(-1.0, min(1.0, cos_v))
     return math.degrees(math.acos(cos_v))
 
 
-def _summarize_statuses(items: List[str]) -> Dict[str, bool]:
+def summarize_statuses(items: List[str]) -> Dict[str, bool]:
     return {
-        "all_detected": bool(items) and all(s == _DETECTED for s in items),
-        "has_estimated": any(s == _ESTIMATED for s in items),
-        "has_low_visibility": any(s == _LOW_VISIBILITY for s in items),
-        "has_invalid": any(s == _INVALID for s in items),
+        "all_detected": bool(items) and all(s == DETECTED for s in items),
+        "has_estimated": any(s == ESTIMATED for s in items),
+        "has_low_visibility": any(s == LOW_VISIBILITY for s in items),
+        "has_invalid": any(s == INVALID for s in items),
     }
 
 # Estimate the acceptable of a feature
 def build_feature_mask(feature_status: Dict[str, str]) -> Dict[str, bool]:
     return {
-        name: status in _ACCEPTABLE_STATUSES
+        name: status in ACCEPTABLE_STATUSES
         for name, status in feature_status.items()
-        if status != _DERIVED
+        if status != DERIVED
     }
 
 
@@ -108,7 +108,7 @@ class FeatureExtractor:
         )
 
         self.acceptable_statuses: frozenset = frozenset(
-            acceptable_statuses or _ACCEPTABLE_STATUSES
+            acceptable_statuses or ACCEPTABLE_STATUSES
         )
         self.required_features: List[str] = list(
             required_features or self.DEFAULT_REQUIRED_FEATURES
@@ -136,36 +136,36 @@ class FeatureExtractor:
         status: Dict[str, str] = {}
 
         for feat_name, (a, b, c) in self.ANGLE_FEATURES.items():
-            value, src = self._compute_angle(landmarks, a, b, c, frame_size)
+            value, src = self.compute_angle(landmarks, a, b, c, frame_size)
             features[feat_name] = value
             status[feat_name] = src
 
-        trunk, trunk_src = self._compute_trunk_inclination(landmarks, frame_size)
+        trunk, trunk_src = self.compute_trunk_inclination(landmarks, frame_size)
         features["trunk_inclination"] = trunk
         status["trunk_inclination"] = trunk_src
 
         for feat_name, (a_name, b_name) in self.SYMMETRY_PAIRS.items():
             a_val = features.get(a_name)
             b_val = features.get(b_name)
-            a_status = status.get(a_name, _INVALID)
-            b_status = status.get(b_name, _INVALID)
+            a_status = status.get(a_name, INVALID)
+            b_status = status.get(b_name, INVALID)
             if (a_val is None or b_val is None
                     or a_status not in self.acceptable_statuses
                     or b_status not in self.acceptable_statuses):
                 features[feat_name] = None
-                status[feat_name] = _INVALID
+                status[feat_name] = INVALID
             else:
                 features[feat_name] = abs(a_val - b_val)
-                status[feat_name] = self._combine_sources([a_status, b_status])
+                status[feat_name] = self.combine_sources([a_status, b_status])
 
-        positions, position_origin = self._compute_positions(landmarks, frame_size)
+        positions, position_origin = self.compute_positions(landmarks, frame_size)
         for feat_name in self.MIDPOINT_FEATURES:
-            pt, src = positions.get(feat_name, (None, _INVALID))
+            pt, src = positions.get(feat_name, (None, INVALID))
             if pt is None:
                 features[f"{feat_name}_x"] = None
                 features[f"{feat_name}_y"] = None
-                status[f"{feat_name}_x"] = _INVALID
-                status[f"{feat_name}_y"] = _INVALID
+                status[f"{feat_name}_x"] = INVALID
+                status[f"{feat_name}_y"] = INVALID
             else:
                 features[f"{feat_name}_x"] = pt[0]
                 features[f"{feat_name}_y"] = pt[1]
@@ -185,9 +185,9 @@ class FeatureExtractor:
             s for f, s in status.items() if f not in required_set
         ]
 
-        quality = _summarize_statuses(list(status.values()))
-        quality_required = _summarize_statuses(required_statuses)
-        quality_auxiliary = _summarize_statuses(aux_statuses)
+        quality = summarize_statuses(list(status.values()))
+        quality_required = summarize_statuses(required_statuses)
+        quality_auxiliary = summarize_statuses(aux_statuses)
 
         result: Dict[str, Any] = {
             "video_id": video_id,
@@ -208,30 +208,30 @@ class FeatureExtractor:
             "quality_auxiliary": quality_auxiliary,
         }
         if self.keep_keypoints:
-            result["keypoints"] = self._snapshot_keypoints(landmarks)
+            result["keypoints"] = self.snapshot_keypoints(landmarks)
         return result
 
-    def _get_point(self,
+    def get_point(self,
                    landmarks: Dict[str, Any],
                    name: str,
                    frame_size: Optional[Tuple[int, int]]
                    ) -> Tuple[Optional[Tuple[float, float]], str]:
         lm = landmarks.get(name)
         if lm is None:
-            return None, _INVALID
+            return None, INVALID
 
         try:
             x = float(lm.get("x"))
             y = float(lm.get("y"))
         except (TypeError, ValueError):
-            return None, _INVALID
+            return None, INVALID
 
         if not (math.isfinite(x) and math.isfinite(y)):
-            return None, _INVALID
+            return None, INVALID
 
-        src = lm.get("source", _DETECTED)
-        if src not in (_DETECTED, _ESTIMATED):
-            return None, _INVALID
+        src = lm.get("source", DETECTED)
+        if src not in (DETECTED, ESTIMATED):
+            return None, INVALID
 
         if self.min_visibility is not None:
             try:
@@ -239,7 +239,7 @@ class FeatureExtractor:
             except (TypeError, ValueError):
                 vis = 0.0
             if not math.isfinite(vis) or vis < self.min_visibility:
-                src = _LOW_VISIBILITY
+                src = LOW_VISIBILITY
 
         if frame_size is not None:
             try:
@@ -247,152 +247,152 @@ class FeatureExtractor:
                 w = float(w)
                 h = float(h)
             except (TypeError, ValueError):
-                return None, _INVALID
+                return None, INVALID
             if not (math.isfinite(w) and math.isfinite(h) and w > 0 and h > 0):
-                return None, _INVALID
+                return None, INVALID
             return (x * w, y * h), src
 
         return (x, y), src
 
-    def _is_acceptable(self, status: str) -> bool:
+    def is_acceptable(self, status: str) -> bool:
         return status in self.acceptable_statuses
 
     @staticmethod
-    def _combine_sources(sources: List[str]) -> str:
-        return max(sources, key=lambda s: _SOURCE_PRIORITY.get(s, 99))
+    def combine_sources(sources: List[str]) -> str:
+        return max(sources, key=lambda s: SOURCE_PRIORITY.get(s, 99))
 
-    def _compute_angle(self,
+    def compute_angle(self,
                        landmarks: Dict[str, Any],
                        a_name: str, b_name: str, c_name: str,
                        frame_size: Optional[Tuple[int, int]]
                        ) -> Tuple[Optional[float], str]:
-        a, a_src = self._get_point(landmarks, a_name, frame_size)
-        b, b_src = self._get_point(landmarks, b_name, frame_size)
-        c, c_src = self._get_point(landmarks, c_name, frame_size)
+        a, a_src = self.get_point(landmarks, a_name, frame_size)
+        b, b_src = self.get_point(landmarks, b_name, frame_size)
+        c, c_src = self.get_point(landmarks, c_name, frame_size)
 
-        src = self._combine_sources([a_src, b_src, c_src])
+        src = self.combine_sources([a_src, b_src, c_src])
         if (src not in self.acceptable_statuses
                 or a is None or b is None or c is None):
-            return None, _INVALID
+            return None, INVALID
 
-        angle = _angle_at(a, b, c)
+        angle = angle_at(a, b, c)
         if angle is None:
-            return None, _INVALID
+            return None, INVALID
         return angle, src
 
-    def _compute_midpoint(self,
+    def compute_midpoint(self,
                           landmarks: Dict[str, Any],
                           a_name: str, b_name: str,
                           frame_size: Optional[Tuple[int, int]]
                           ) -> Tuple[Optional[Tuple[float, float]], str]:
-        a, a_src = self._get_point(landmarks, a_name, frame_size)
-        b, b_src = self._get_point(landmarks, b_name, frame_size)
+        a, a_src = self.get_point(landmarks, a_name, frame_size)
+        b, b_src = self.get_point(landmarks, b_name, frame_size)
 
-        src = self._combine_sources([a_src, b_src])
+        src = self.combine_sources([a_src, b_src])
         if (src not in self.acceptable_statuses
                 or a is None or b is None):
-            return None, _INVALID
+            return None, INVALID
 
         return ((a[0] + b[0]) / 2.0, (a[1] + b[1]) / 2.0), src
 
-    def _compute_trunk_inclination(self,
+    def compute_trunk_inclination(self,
                                    landmarks: Dict[str, Any],
                                    frame_size: Optional[Tuple[int, int]]
                                    ) -> Tuple[Optional[float], str]:
-        shoulder_c, s_src = self._compute_midpoint(
+        shoulder_c, s_src = self.compute_midpoint(
             landmarks, "left_shoulder", "right_shoulder", frame_size
         )
-        hip_c, h_src = self._compute_midpoint(
+        hip_c, h_src = self.compute_midpoint(
             landmarks, "left_hip", "right_hip", frame_size
         )
 
-        src = self._combine_sources([s_src, h_src])
+        src = self.combine_sources([s_src, h_src])
         if (src not in self.acceptable_statuses
                 or shoulder_c is None or hip_c is None):
-            return None, _INVALID
+            return None, INVALID
 
         dx = shoulder_c[0] - hip_c[0]
         dy = shoulder_c[1] - hip_c[1]
 
-        if abs(dx) < _EPS and abs(dy) < _EPS:
-            return None, _INVALID
+        if abs(dx) < EPS and abs(dy) < EPS:
+            return None, INVALID
 
         return math.degrees(math.atan2(dx, -dy)), src
 
-    def _compute_body_scale(self,
+    def compute_body_scale(self,
                             landmarks: Dict[str, Any],
                             frame_size: Optional[Tuple[int, int]]
                             ) -> Optional[float]:
         lengths: List[float] = []
         for side in ("left", "right"):
-            hip, hs = self._get_point(landmarks, f"{side}_hip", frame_size)
-            knee, ks = self._get_point(landmarks, f"{side}_knee", frame_size)
-            ankle, as_ = self._get_point(landmarks, f"{side}_ankle", frame_size)
+            hip, hs = self.get_point(landmarks, f"{side}_hip", frame_size)
+            knee, ks = self.get_point(landmarks, f"{side}_knee", frame_size)
+            ankle, as_ = self.get_point(landmarks, f"{side}_ankle", frame_size)
 
-            if (hip and knee and self._is_acceptable(hs)
-                    and self._is_acceptable(ks)):
+            if (hip and knee and self.is_acceptable(hs)
+                    and self.is_acceptable(ks)):
                 lengths.append(math.hypot(hip[0] - knee[0], hip[1] - knee[1]))
-            if (knee and ankle and self._is_acceptable(ks)
-                    and self._is_acceptable(as_)):
+            if (knee and ankle and self.is_acceptable(ks)
+                    and self.is_acceptable(as_)):
                 lengths.append(math.hypot(knee[0] - ankle[0], knee[1] - ankle[1]))
 
-        lengths = [l for l in lengths if l > _EPS]
+        lengths = [l for l in lengths if l > EPS]
         if not lengths:
             return None
         return sum(lengths) / len(lengths)
 
-    def _compute_positions(self,
+    def compute_positions(self,
                            landmarks: Dict[str, Any],
                            frame_size: Optional[Tuple[int, int]]
                            ) -> Tuple[Dict[str, Tuple[Optional[Tuple[float, float]], str]],
                                       Optional[str]]:
-        empty = {name: (None, _INVALID) for name in self.MIDPOINT_FEATURES}
+        empty = {name: (None, INVALID) for name in self.MIDPOINT_FEATURES}
 
-        left_ankle, la_s = self._get_point(landmarks, "left_ankle", frame_size)
-        right_ankle, ra_s = self._get_point(landmarks, "right_ankle", frame_size)
+        left_ankle, la_s = self.get_point(landmarks, "left_ankle", frame_size)
+        right_ankle, ra_s = self.get_point(landmarks, "right_ankle", frame_size)
 
         origin: Optional[Tuple[float, float]] = None
         origin_kind: Optional[str] = None
-        origin_src = _INVALID
+        origin_src = INVALID
 
         if (left_ankle and right_ankle
-                and self._is_acceptable(la_s) and self._is_acceptable(ra_s)):
+                and self.is_acceptable(la_s) and self.is_acceptable(ra_s)):
             origin = ((left_ankle[0] + right_ankle[0]) / 2.0,
                       (left_ankle[1] + right_ankle[1]) / 2.0)
             origin_kind = "ankle_center"
-            origin_src = self._combine_sources([la_s, ra_s])
+            origin_src = self.combine_sources([la_s, ra_s])
         else:
-            left_hip, lh_s = self._get_point(landmarks, "left_hip", frame_size)
-            right_hip, rh_s = self._get_point(landmarks, "right_hip", frame_size)
+            left_hip, lh_s = self.get_point(landmarks, "left_hip", frame_size)
+            right_hip, rh_s = self.get_point(landmarks, "right_hip", frame_size)
             if (left_hip and right_hip
-                    and self._is_acceptable(lh_s) and self._is_acceptable(rh_s)):
+                    and self.is_acceptable(lh_s) and self.is_acceptable(rh_s)):
                 origin = ((left_hip[0] + right_hip[0]) / 2.0,
                           (left_hip[1] + right_hip[1]) / 2.0)
                 origin_kind = "hip_center"
-                origin_src = self._combine_sources([lh_s, rh_s])
+                origin_src = self.combine_sources([lh_s, rh_s])
 
         if origin is None:
             return empty, None
 
-        scale = self._compute_body_scale(landmarks, frame_size)
+        scale = self.compute_body_scale(landmarks, frame_size)
         if scale is None:
             return empty, origin_kind
 
         positions: Dict[str, Tuple[Optional[Tuple[float, float]], str]] = {}
         for feat_name, (a_name, b_name) in self.MIDPOINT_FEATURES.items():
-            mid, mid_src = self._compute_midpoint(landmarks, a_name, b_name, frame_size)
-            if mid is None or not self._is_acceptable(mid_src):
-                positions[feat_name] = (None, _INVALID)
+            mid, mid_src = self.compute_midpoint(landmarks, a_name, b_name, frame_size)
+            if mid is None or not self.is_acceptable(mid_src):
+                positions[feat_name] = (None, INVALID)
                 continue
             positions[feat_name] = (
                 ((mid[0] - origin[0]) / scale,
                  (mid[1] - origin[1]) / scale),
-                self._combine_sources([mid_src, origin_src]),
+                self.combine_sources([mid_src, origin_src]),
             )
         return positions, origin_kind
 
     @staticmethod
-    def _snapshot_keypoints(landmarks: Dict[str, Any]) -> Dict[str, Any]:
+    def snapshot_keypoints(landmarks: Dict[str, Any]) -> Dict[str, Any]:
         snap: Dict[str, Any] = {}
         for name, lm in landmarks.items():
             if lm is None:
@@ -429,7 +429,7 @@ class TemporalFeatureDeriver:
         )
         self.max_gap_s = max_gap
         self.acceptable_statuses: frozenset = frozenset(
-            acceptable_statuses or _ACCEPTABLE_STATUSES
+            acceptable_statuses or ACCEPTABLE_STATUSES
         )
         self.reset()
 
@@ -442,7 +442,7 @@ class TemporalFeatureDeriver:
     def reset_video(self) -> None:
         self.reset()
 
-    def _reset_feature(self, name: str) -> None:
+    def reset_feature(self, name: str) -> None:
         self._prev_value.pop(name, None)
         self._prev_ts.pop(name, None)
         self._prev_velocity.pop(name, None)
@@ -476,7 +476,7 @@ class TemporalFeatureDeriver:
                 if cand is not None and math.isfinite(cand):
                     value = cand
 
-            status = status_map.get(name, _INVALID)
+            status = status_map.get(name, INVALID)
             acceptable_now = (
                 value is not None
                 and ts_valid is not None
@@ -495,12 +495,12 @@ class TemporalFeatureDeriver:
 
                 if prev_value is not None and prev_ts is not None:
                     dt = ts_valid - prev_ts
-                    if _EPS < dt <= self.max_gap_s:
+                    if EPS < dt <= self.max_gap_s:
                         velocity = (value - prev_value) / dt
                         velocity_ts = (prev_ts + ts_valid) / 2.0
                         if prev_velocity is not None and prev_velocity_ts is not None:
                             dvt = velocity_ts - prev_velocity_ts
-                            if dvt > _EPS:
+                            if dvt > EPS:
                                 acceleration = (velocity - prev_velocity) / dvt
 
                 self._prev_value[name] = value
@@ -512,15 +512,15 @@ class TemporalFeatureDeriver:
                     self._prev_velocity.pop(name, None)
                     self._prev_velocity_ts.pop(name, None)
             else:
-                self._reset_feature(name)
+                self.reset_feature(name)
 
             result[f"{name}_velocity"] = velocity
             result[f"{name}_acceleration"] = acceleration
             result[f"{name}_velocity_status"] = (
-                _DERIVED if velocity is not None else _INVALID
+                DERIVED if velocity is not None else INVALID
             )
             result[f"{name}_acceleration_status"] = (
-                _DERIVED if acceleration is not None else _INVALID
+                DERIVED if acceleration is not None else INVALID
             )
 
         return result
