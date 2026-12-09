@@ -1,5 +1,4 @@
 mediapipe==1.2.3
 numpy==2.5.5
-opencv_contrib_python==5.1.0.95
 opencv_python==5.1.0.95
 scipy==1.18.1
