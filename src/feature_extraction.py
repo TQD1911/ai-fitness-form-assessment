@@ -2,6 +2,7 @@ import math
 from typing import Any, Dict, Iterable, List, Optional, Tuple
 
 EPS = 1e-9
+MIN_RATIO_DENOM_SCALE = 0.05
 DETECTED = "detected"
 ESTIMATED = "estimated"
 LOW_VISIBILITY = "low_visibility"
@@ -84,6 +85,24 @@ class FeatureExtractor:
         "ankle_angle_diff": ("left_ankle_angle", "right_ankle_angle"),
     }
 
+    DISTANCE_FEATURES = {
+        "ankle_distance": ("left_ankle",      "right_ankle"),
+        "knee_distance":  ("left_knee",       "right_knee"),
+        "heel_distance":  ("left_heel",       "right_heel"),
+        "foot_distance":  ("left_foot_index", "right_foot_index"),
+    }
+
+    DISTANCE_RATIO_FEATURES = {
+        "stance_shoulder_ratio": (
+            ("left_ankle", "right_ankle"),
+            ("left_shoulder", "right_shoulder"),
+        ),
+        "knee_ankle_ratio": (
+            ("left_knee", "right_knee"),
+            ("left_ankle", "right_ankle"),
+        ),
+    }
+
     DEFAULT_REQUIRED_FEATURES = [
         "left_knee_angle", "right_knee_angle",
         "left_hip_angle", "right_hip_angle",
@@ -122,6 +141,8 @@ class FeatureExtractor:
             names.extend([f"{mp_name}_x", f"{mp_name}_y"])
         names.append("trunk_inclination")
         names.extend(cls.SYMMETRY_PAIRS.keys())
+        names.extend(cls.DISTANCE_FEATURES.keys())
+        names.extend(cls.DISTANCE_RATIO_FEATURES.keys())
         return names
 
     def extract(self,
@@ -171,6 +192,18 @@ class FeatureExtractor:
                 features[f"{feat_name}_y"] = pt[1]
                 status[f"{feat_name}_x"] = src
                 status[f"{feat_name}_y"] = src
+
+        distances = self.compute_distances(landmarks, frame_size)
+        for feat_name in self.DISTANCE_FEATURES:
+            val, src = distances.get(feat_name, (None, INVALID))
+            features[feat_name] = val
+            status[feat_name] = src
+
+        distance_ratios = self.compute_distance_ratios(landmarks, frame_size)
+        for feat_name in self.DISTANCE_RATIO_FEATURES:
+            val, src = distance_ratios.get(feat_name, (None, INVALID))
+            features[feat_name] = val
+            status[feat_name] = src
 
         is_usable = all(
             status.get(f) in self.acceptable_statuses
@@ -390,6 +423,72 @@ class FeatureExtractor:
                 self.combine_sources([mid_src, origin_src]),
             )
         return positions, origin_kind
+
+    def compute_pair_distance(self,
+                              landmarks: Dict[str, Any],
+                              a_name: str, b_name: str,
+                              frame_size: Optional[Tuple[int, int]]
+                              ) -> Tuple[Optional[float], str]:
+        a, a_src = self.get_point(landmarks, a_name, frame_size)
+        b, b_src = self.get_point(landmarks, b_name, frame_size)
+
+        src = self.combine_sources([a_src, b_src])
+        if (src not in self.acceptable_statuses
+                or a is None or b is None):
+            return None, INVALID
+
+        dist = math.hypot(a[0] - b[0], a[1] - b[1])
+        if not math.isfinite(dist):
+            return None, INVALID
+        return dist, src
+
+    def compute_distances(self,
+                          landmarks: Dict[str, Any],
+                          frame_size: Optional[Tuple[int, int]]
+                          ) -> Dict[str, Tuple[Optional[float], str]]:
+        empty = {name: (None, INVALID) for name in self.DISTANCE_FEATURES}
+        scale = self.compute_body_scale(landmarks, frame_size)
+        if scale is None or scale <= EPS:
+            return empty
+
+        results: Dict[str, Tuple[Optional[float], str]] = {}
+        for feat_name, (a_name, b_name) in self.DISTANCE_FEATURES.items():
+            dist, src = self.compute_pair_distance(
+                landmarks, a_name, b_name, frame_size
+            )
+            if dist is None or not self.is_acceptable(src):
+                results[feat_name] = (None, INVALID)
+                continue
+            results[feat_name] = (dist / scale, src)
+        return results
+
+    def compute_distance_ratios(self,
+                                landmarks: Dict[str, Any],
+                                frame_size: Optional[Tuple[int, int]]
+                                ) -> Dict[str, Tuple[Optional[float], str]]:
+        scale = self.compute_body_scale(landmarks, frame_size)
+        min_denom = (
+            MIN_RATIO_DENOM_SCALE * scale
+            if (scale is not None and scale > EPS)
+            else EPS
+        )
+
+        results: Dict[str, Tuple[Optional[float], str]] = {}
+        for feat_name, (num_pair, den_pair) in self.DISTANCE_RATIO_FEATURES.items():
+            num_dist, num_src = self.compute_pair_distance(
+                landmarks, num_pair[0], num_pair[1], frame_size
+            )
+            den_dist, den_src = self.compute_pair_distance(
+                landmarks, den_pair[0], den_pair[1], frame_size
+            )
+            src = self.combine_sources([num_src, den_src])
+            if (src not in self.acceptable_statuses
+                    or num_dist is None or den_dist is None
+                    or den_dist < min_denom):
+                results[feat_name] = (None, INVALID)
+                continue
+            results[feat_name] = (num_dist / den_dist, src)
+        return results
 
     @staticmethod
     def snapshot_keypoints(landmarks: Dict[str, Any]) -> Dict[str, Any]:
